@@ -51,9 +51,11 @@ git tag v1.0.0 && git push origin v1.0.0
 |---|---|---|
 | Check, build & test | windows-latest | `nsh check` / `nsh build` / `nsh test` |
 | Package (windows) | windows-latest | `ssh-key-manager-windows-x64.zip`，装有 Inno Setup 时附 `-setup.exe` |
-| Package (macos) | macos-latest | `ssh-key-manager-macos-<arch>.tar.gz`（ad hoc 签名） |
+| Package (macos) | macos-latest | `ssh-key-manager-macos-<arch>.zip`（ad hoc 签名） |
 | Package (linux) | ubuntu-24.04 | `ssh-key-manager-linux-<arch>.tar.gz` |
 | Publish GitHub Release | ubuntu-latest | 汇总以上产物并创建 Release |
+
+当前发布：<https://github.com/jiqing112/sshkey-nsh/releases/latest>
 
 前置条件：本机装有 OpenSSH 客户端（`ssh`、`ssh-keygen` 在 PATH 中）。
 
