@@ -1,0 +1,40 @@
+{
+  "name": "SSH 密钥管理器",
+  "id": "com.example.sshkeymanager",
+  "version": "1.0.0",
+  "build": 1,
+  "window": {
+    "title": "SSH 密钥管理器",
+    "defaultSize": { "width": 1120, "height": 780 }
+  },
+  "theme": {
+    "cssVars": {
+      "light": { "warning": "#b45309" },
+      "dark": { "warning": "#f59e0b" }
+    }
+  },
+  "capabilities": {
+    "homeDir": true,
+    "clipboard": true,
+    "windows": true,
+    "fs": {
+      "read": ["${homeDir}", "${dataDir}"],
+      "write": ["${homeDir}", "${dataDir}"]
+    },
+    "process": {
+      "execute": [
+        "ssh",
+        "ssh-keygen",
+        "chmod",
+        "cmd.exe",
+        "osascript",
+        "x-terminal-emulator",
+        "gnome-terminal",
+        "konsole",
+        "xfce4-terminal",
+        "xterm"
+      ],
+      "env": ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "DISPLAY", "SSH_AUTH_SOCK"]
+    }
+  }
+}
