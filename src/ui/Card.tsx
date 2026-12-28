@@ -1,33 +1,22 @@
-// 卡片容器：语义分组单元。连续圆角，内缩 16（4 的倍数），组间 12。
-// 可选 title / subtitle 与右上角 headerRight 操作区。
+// 卡片：语义分组容器。圆角取 RADIUS.card，内缩 16，组内间距 12。
 import type { JSX } from "nsh";
 import { Text, View } from "nsh";
+import { RADIUS, SPACE, TEXT } from "./tokens";
 
-export function Card(props: {
-  title?: string;
-  subtitle?: string;
-  headerRight?: JSX.Element;
-  children: JSX.Element;
-  class?: string;
-}) {
-  const hasHeader = () => !!(props.title || props.subtitle || props.headerRight);
+export function Card(props: { title?: string; headerRight?: JSX.Element; children: JSX.Element; class?: string }) {
+  const hasHeader = () => !!(props.title || props.headerRight);
   return (
     <View
       style={{ borderCurve: "continuous" }}
-      class={`gap-3 rounded-xl border border-border bg-card p-4 ${props.class ?? ""}`}
+      class={`${SPACE.md} ${RADIUS.card} border border-border bg-card p-4 ${props.class ?? ""}`}
     >
       <If when={hasHeader()}>
-        <View class="flex-row items-start gap-3">
-          <View class="flex-1 gap-0.5">
-            <If when={props.title}>
-              <Text role="header" class="text-sm font-semibold text-card-foreground">
-                {props.title}
-              </Text>
-            </If>
-            <If when={props.subtitle}>
-              <Text class="text-xs text-muted-foreground">{props.subtitle}</Text>
-            </If>
-          </View>
+        <View class="flex-row items-center gap-3">
+          <If when={props.title}>
+            <Text role="header" class={`flex-1 ${TEXT.cardTitle}`}>
+              {props.title}
+            </Text>
+          </If>
           <If when={props.headerRight}>{props.headerRight!}</If>
         </View>
       </If>

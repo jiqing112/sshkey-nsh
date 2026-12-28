@@ -1,14 +1,14 @@
-// 表单字段：标签 + 输入 + 校验行。标签即无障碍名，说明文字按需出现，不常驻。
+// 表单字段：标签 + 输入 + 错误行。标签即无障碍名；说明只保留校验错误，不常驻帮助文案。
 import type { InputRef } from "nsh";
 import { Text, View } from "nsh";
 import { Input } from "nsh/base";
+import { CONTROL, RADIUS, TEXT } from "./tokens";
 
 export function Field(props: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string | null;
-  help?: string;
   masked?: boolean;
   multiline?: boolean;
   placeholder?: string;
@@ -17,10 +17,9 @@ export function Field(props: {
   ref?: (input: InputRef) => void;
   class?: string;
 }) {
-  const message = () => props.error ?? props.help;
   return (
     <View class={`gap-2 ${props.class ?? ""}`}>
-      <Text class="text-sm font-medium text-foreground">{props.label}</Text>
+      <Text class={TEXT.label}>{props.label}</Text>
       <Input
         ref={props.ref}
         value={props.value}
@@ -31,12 +30,12 @@ export function Field(props: {
         multiline={props.multiline}
         placeholder={props.placeholder}
         returnKeyType={props.returnKeyType}
-        class={`rounded-(--radius) border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground transition-colors ${
-          props.multiline ? "min-h-20" : "h-9"
-        } ${props.error ? "border-destructive" : "border-input focus-visible:border-ring"}`}
+        class={`${CONTROL} ${RADIUS.control} ${props.multiline ? "min-h-20 py-2" : ""} ${
+          props.error ? "border-destructive" : ""
+        }`}
       />
-      <If when={message()}>
-        <Text class={`text-xs ${props.error ? "text-destructive" : "text-muted-foreground"}`}>{message()}</Text>
+      <If when={props.error}>
+        <Text class={TEXT.error}>{props.error}</Text>
       </If>
     </View>
   );

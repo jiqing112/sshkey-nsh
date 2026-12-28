@@ -10,6 +10,7 @@ import { InfoRow } from "../ui/InfoRow";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
 import type { SelectOption } from "../ui/Select";
+import { TEXT } from "../ui/tokens";
 import { logError, logInfo, logOk, logWarn } from "../lib/log";
 import { deleteKeyPair, fingerprintOf, generateKeyPair } from "../lib/keys";
 import { openTerminal, pushPublicKey, revokePublicKey, testPasswordless } from "../lib/remote";
@@ -20,8 +21,8 @@ import { setTab } from "../lib/nav";
 type RevokeAuth = "key" | "password";
 
 const REVOKE_AUTH_OPTIONS: SelectOption<RevokeAuth>[] = [
-  { value: "key", title: "使用此主机记录的私钥" },
-  { value: "password", title: "使用远程密码" },
+  { value: "key", title: "记录的私钥" },
+  { value: "password", title: "密码" },
 ];
 
 const fileName = (p: string) => (p ? p.split(/[\\/]/).pop() ?? p : "未记录");
@@ -33,7 +34,6 @@ export function HostsPage() {
   const detailId = signal("");
   const busy = signal(false);
 
-  // 详情面板内的撤销表单
   const revokeOpen = signal(false);
   const revokeFingerprint = signal("");
   const revokeAuth = signal<RevokeAuth>("key");
@@ -43,6 +43,7 @@ export function HostsPage() {
   const key = () => currentKeyInfo();
   const selectedIds = () => hosts().filter((h) => selected()[h.id]).map((h) => h.id);
   const allChecked = () => hosts().length > 0 && selectedIds().length === hosts().length;
+  const partiallyChecked = () => selectedIds().length > 0 && !allChecked();
   const detailHost = () => hosts().find((h) => h.id === detailId()) ?? null;
 
   function toggleAll(checked: boolean) {
@@ -77,7 +78,7 @@ export function HostsPage() {
       logOk(`已复制 ${h.id} 的公钥`);
       return;
     }
-    logInfo(`${h.id} 未记录公钥内容`);
+    logInfo(`${h.id} 未记录公钥`);
   }
 
   async function removeOne(h: ManagedHost) {
@@ -117,10 +118,7 @@ export function HostsPage() {
 
   async function pushOne(h: ManagedHost) {
     const k = key();
-    if (!k) {
-      logError("请先在「密钥与推送」页生成密钥");
-      return;
-    }
+    if (!k) return;
     busy.set(true);
     try {
       const keyPath = h.keyPath || k.privateKeyPath;
@@ -130,7 +128,7 @@ export function HostsPage() {
         k.publicKey
       );
       if (outcome.ok) {
-        logOk(`已推送当前公钥到 ${h.id}`);
+        logOk(`已推送公钥到 ${h.id}`);
         await upsertHost({
           host: h.host,
           port: h.port,
@@ -149,10 +147,7 @@ export function HostsPage() {
 
   async function pushSelected() {
     const k = key();
-    if (!k) {
-      logError("请先在「密钥与推送」页生成密钥");
-      return;
-    }
+    if (!k) return;
     const ids = selectedIds();
     if (ids.length === 0) return;
     busy.set(true);
@@ -263,7 +258,7 @@ export function HostsPage() {
       return;
     }
     if (auth.kind === "key" && !auth.keyPath) {
-      logError("该主机未记录私钥路径，请改用远程密码");
+      logError("该主机未记录私钥路径，请改用密码");
       return;
     }
     const { action } = await AlertDialog.show({
@@ -290,31 +285,25 @@ export function HostsPage() {
   }
 
   return (
-    <View class="gap-5">
-      <PageHeader title="主机" description="保存过的主机记录：打开终端连接、测试免密、推送公钥或撤销授权。">
-        <Button label="从 SSH 配置导入" size="sm" onPress={() => void doImport()} disabled={busy()} />
-        <Button label="导出列表" size="sm" onPress={() => void doExport()} disabled={busy()} />
+    <View class="gap-6">
+      <PageHeader title="主机">
+        <Button label="导入" size="sm" onPress={() => void doImport()} disabled={busy()} />
+        <Button label="导出" size="sm" onPress={() => void doExport()} disabled={busy()} />
       </PageHeader>
 
       <View class="flex-row items-start gap-4">
         <View class="flex-1 min-w-0 gap-3">
           <View class="flex-row items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
-            <Check label="全选" checked={allChecked()} onChange={toggleAll} />
-            <Text class="text-xs text-muted-foreground">{`已选 ${selectedIds().length} / 共 ${hosts().length} 台`}</Text>
+            <Check label="全选" checked={allChecked()} indeterminate={partiallyChecked()} onChange={toggleAll} />
             <View class="flex-1" />
             <Button
-              label="推送当前公钥"
+              label="推送公钥"
               size="sm"
               variant="primary"
               onPress={() => void pushSelected()}
               disabled={busy() || selectedIds().length === 0 || !key()}
             />
-            <Button
-              label="测试免密"
-              size="sm"
-              onPress={() => void testSelected()}
-              disabled={busy() || selectedIds().length === 0}
-            />
+            <Button label="测试免密" size="sm" onPress={() => void testSelected()} disabled={busy() || selectedIds().length === 0} />
             <Button
               label="重新生成并替换"
               size="sm"
@@ -349,23 +338,19 @@ export function HostsPage() {
                         onPress={() => openDetail(h())}
                       >
                         <Text class="text-sm font-medium text-foreground">{h().id}</Text>
-                        <Text class="text-xs text-muted-foreground">
-                          {`私钥 ${fileName(h().keyPath)} · ${shortFp(h().fingerprint)}`}
+                        <Text class={TEXT.muted}>
+                          {`${fileName(h().keyPath)} · ${shortFp(h().fingerprint)}`}
                         </Text>
                       </View>
-                      <Text class="text-xs text-muted-foreground">{`最近推送 ${shortDate(h().lastPushAt)}`}</Text>
+                      <Text class={TEXT.muted}>{shortDate(h().lastPushAt)}</Text>
                     </View>
                   )}
                 </Each>
               </View>
             }
           >
-            <EmptyState
-              title="还没有主机记录"
-              hint="在「密钥与推送」页推送公钥成功后会自动加入这里；也可以从 ~/.ssh/config 导入已有主机。"
-            >
+            <EmptyState title="暂无主机">
               <Button label="去推送公钥" size="sm" variant="primary" onPress={() => setTab("key")} />
-              <Button label="从 SSH 配置导入" size="sm" onPress={() => void doImport()} />
             </EmptyState>
           </If>
         </View>
@@ -374,16 +359,15 @@ export function HostsPage() {
           <If
             when={detailHost()}
             else={
-              <View class="items-center gap-1 py-6">
-                <Text class="text-sm font-medium text-foreground">未选择主机</Text>
-                <Text class="text-center text-xs text-muted-foreground">点击左侧任一主机，在这里查看详情并执行操作</Text>
+              <View class="items-center py-6">
+                <Text class={TEXT.muted}>未选择主机</Text>
               </View>
             }
           >
             {(h) => (
               <View class="gap-3">
                 <View class="gap-0.5">
-                  <Text class="text-base font-semibold text-foreground">{h().id}</Text>
+                  <Text class="text-sm font-semibold text-foreground">{h().id}</Text>
                   <Text class="font-mono text-xs text-muted-foreground">{h().fingerprint || "未记录指纹"}</Text>
                 </View>
 
@@ -400,50 +384,35 @@ export function HostsPage() {
                       </View>
 
                       <View class="gap-2">
-                        <Button label="打开终端连接" variant="primary" stretch onPress={() => void connectOne(h())} />
-                        <Button label="测试免密登录" stretch onPress={() => void testOne(h())} disabled={busy()} />
-                        <Button label="推送当前公钥到此主机" stretch onPress={() => void pushOne(h())} disabled={busy() || !key()} />
-                        <Button label="复制已记录的公钥" stretch onPress={() => void showPublicKey(h())} />
+                        <Button label="连接" variant="primary" stretch onPress={() => void connectOne(h())} />
+                        <Button label="测试免密" stretch onPress={() => void testOne(h())} disabled={busy()} />
+                        <Button label="推送公钥" stretch onPress={() => void pushOne(h())} disabled={busy() || !key()} />
+                        <Button label="复制公钥" stretch onPress={() => void showPublicKey(h())} />
                       </View>
 
-                      <View class="gap-2 border-t border-border pt-3">
-                        <Button
-                          label="撤销此主机上的公钥…"
-                          variant="danger"
-                          stretch
-                          onPress={() => openRevoke(h())}
-                          disabled={busy()}
-                        />
+                      <View class="border-t border-border pt-3">
+                        <Button label="撤销公钥" variant="danger" stretch onPress={() => openRevoke(h())} disabled={busy()} />
                       </View>
 
-                      <Button label="移除主机记录" variant="ghost" stretch onPress={() => void removeOne(h())} />
+                      <Button label="移除记录" variant="ghost" stretch onPress={() => void removeOne(h())} />
                     </View>
                   }
                 >
                   <View class="gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
-                    <Text class="text-sm font-medium text-foreground">撤销公钥</Text>
-                    <Text class="text-xs text-muted-foreground">
-                      从远程 ~/.ssh/authorized_keys 删除该指纹对应的公钥行，删除前会自动备份。
-                    </Text>
                     <Field
-                      label="要撤销的指纹"
+                      label="指纹"
                       value={revokeFingerprint()}
                       onChange={revokeFingerprint.set}
                       placeholder="SHA256:…"
                     />
-                    <Select
-                      label="登录认证"
-                      options={REVOKE_AUTH_OPTIONS}
-                      value={revokeAuth()}
-                      onChange={revokeAuth.set}
-                    />
+                    <Select label="认证" options={REVOKE_AUTH_OPTIONS} value={revokeAuth()} onChange={revokeAuth.set} />
                     <If when={revokeAuth() === "password"}>
                       <Field
                         label="远程密码"
                         value={revokePassword()}
                         onChange={revokePassword.set}
                         masked
-                        placeholder="远程主机的登录密码"
+                        placeholder="远程主机密码"
                       />
                     </If>
                     <View class="flex-row gap-2">

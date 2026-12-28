@@ -1,4 +1,4 @@
-// 状态徽标：短标签，仅用于状态、分类与计数。颜色表达语义，但不单独承担语义（始终带文字）。
+// 状态徽标：短状态/分类标签（正常/警告/失败、使用中/已废弃、备份类型）。始终带文字，不单靠颜色。
 import { Text, View } from "nsh";
 
 export type BadgeTone = "neutral" | "primary" | "warning" | "destructive";

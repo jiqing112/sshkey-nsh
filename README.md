@@ -43,9 +43,21 @@ nsh package --target windows -o dist
 ## 结构
 
 ```
-App.tsx            应用外壳：左侧导航（密钥与推送 / 主机 / SSH 配置 / 密钥库 / 备份）+ 内容区 + 底部操作记录
-src/ui/            样式组件层：Button(variant/size/stretch)、Field、Select(help)、Check、Card(title/subtitle/headerRight)、
-                   Badge、PageHeader、EmptyState、InfoRow、Segmented（分段选择）、LogView（分级着色 + 清空）
+App.tsx            应用外壳：左侧导航（Tabs/Tab：密钥 / 主机 / 配置 / 密钥库 / 备份）+ 内容区 + 底部操作记录
+DESIGN.md          设计规范：Design Token、间距语义、组件语义表、Do / Don't
+src/ui/
+  tokens.ts        Design Token：RADIUS / SPACE / TEXT / CONTROL
+  Button.tsx       variant(primary|secondary|destructive|danger|ghost) / size(sm|md) / stretch / busy
+  Field.tsx        标签 + 输入 + 内联错误（无帮助文案）
+  Select.tsx       下拉选择（选项 > 4 时使用）
+  Segmented.tsx    分段控件（2–4 个互斥选项）
+  Check.tsx        复选框，支持 indeterminate
+  Card.tsx         标题 + 右侧操作 + 内容，连续圆角
+  Badge.tsx        状态徽标（neutral|primary|warning|destructive）
+  PageHeader.tsx   页面标题 + 右侧动作
+  EmptyState.tsx   空状态（一句事实 + 一个动作）
+  InfoRow.tsx      键值对行
+  LogView.tsx      操作记录（分级着色 + 清空）
 src/lib/
   keys.ts          generateKeyPair / fingerprintOf / scanKeystore / deleteKeyPair
   remote.ts        pushPublicKey / revokePublicKey / testPasswordless / diagnose / openTerminal
@@ -55,27 +67,23 @@ src/lib/
   importexport.ts  从 config 导入主机 / 导出 JSON / .ppk 检测
   log.ts           全局操作记录
   nav.ts           当前页面（侧栏与跨页跳转共享）
-src/pages/         五个页面：密钥与推送 / 主机 / SSH 配置 / 密钥库 / 备份
+src/pages/         五个页面：密钥 / 主机 / 配置 / 密钥库 / 备份
 src/assets/icons/  侧栏与下拉用的线性图标（SVG，tint 跟随主题）
 ```
 
 ## 页面结构
 
-| 页面 | 布局与元素 |
-|---|---|
-| 密钥与推送 | 步骤 1「生成密钥对」（算法分段选择、文件名、可选口令）+「当前密钥」状态卡；步骤 2「推送公钥到主机」：目标主机（地址/端口/用户名，带字段级校验）→ 登录方式（密码登录 / 私钥登录 选项卡，下方凭据区高度固定：远程密码 或 从 `~/.ssh` 扫描出的登录私钥下拉）→ 推送 / 测试免密 / 连接诊断 + 诊断结果列表 |
-| 主机 | 左列：批量操作条（全选、已选计数、推送当前公钥、测试免密、重新生成并替换）+ 主机列表；右列「主机详情」：连接、测试、推送、复制公钥、撤销公钥（展开为内联表单：指纹 + 登录认证）、移除 |
-| SSH 配置 | Host 条目卡：别名 + 中文标签字段块（地址/用户/端口/私钥），编辑在条目内展开；「新增主机」表单默认收起，字段标注中文名与关键字 |
-| 密钥库 | 筛选 + 统计，表头对齐的私钥列表（文件名/指纹、算法、修改时间、状态徽标、复制公钥 / 标记废弃） |
-| 备份 | 按类型徽标（SSH 配置 / 远程授权）分行的备份列表，可展开查看内容、恢复或删除 |
+| 页面 | 定位 | 布局与元素 |
+|---|---|---|
+| 密钥 | 生成密钥并推送到主机 | 「生成密钥对」（算法分段选择 Ed25519 / RSA 4096、文件名、口令）+「当前密钥」（指纹、私钥路径、公钥、复制/删除）；「推送公钥」：主机地址 / 端口 / 用户名 + 登录方式（密码 / 私钥 分段控件，下方只显示对应凭据字段）→ 推送公钥 / 测试免密 / 诊断 + 诊断结果 |
+| 主机 | 管理已授权主机 | 左列：批量条（全选含半选态、推送公钥、测试免密、重新生成并替换）+ 主机列表；右列「主机详情」：连接、测试免密、推送公钥、复制公钥、撤销公钥（内联展开：指纹 + 认证方式）、移除记录 |
+| 配置 | 编辑 ~/.ssh/config | Host 条目：`Host <别名>` + 地址 / 用户 / 端口 / 私钥 徽标，编辑在条目内展开；「新增主机」表单默认收起 |
+| 密钥库 | 本机 ~/.ssh 私钥一览 | 筛选框 + 对齐表头（文件名 / 指纹、算法、修改时间、状态、操作）；状态徽标 当前 / 使用中 / 已废弃；复制公钥、废弃 / 恢复 |
+| 备份 | 查看与恢复备份 | 按类型徽标（SSH 配置 / 远程授权 / 其他）分行的列表，展开查看内容，恢复或删除 |
 
-## 设计要点（DESIGN）
+## 设计要点
 
-- **Token 化**：全部颜色经语义 Token（`bg-primary`、`text-muted-foreground`、`text-warning`…），`warning` 角色在 `nsh.json` 主题中定义；页面无裸色值。
-- **间距体系**：4 的倍数（卡片内缩 16、组间 12、行间 8/4）；大表面用连续圆角（`borderCurve: "continuous"`）。
-- **组件语义**：确认破坏操作一律 `AlertDialog`（红色动词按钮）；工具栏破坏入口用 `danger` 幽灵变体降噪；表单用 `Field`（标签即无障碍名）；行多选用 `Checkbox`。
-- **文案**：核心标签与键值对，无标语与营销文案；说明按需出现在帮助行与确认框。
-- **动作清单**：Tab 指示条原生滑动；按钮 hover 色变 + 按压透明度；Dialog 淡入。
+详见 [DESIGN.md](./DESIGN.md)：Design Token（`src/ui/tokens.ts`）、4 的倍数间距体系、连续圆角、组件语义表与 Do / Don't。
 
 ## 已知限制（纯 TSX 层做不到的事）
 
@@ -85,4 +93,4 @@ src/assets/icons/  侧栏与下拉用的线性图标（SVG，tint 跟随主题�
 
 ## 测试
 
-`nsh test` 覆盖侧栏五页切换、推送表单登录方式切换（密码 ↔ 私钥）、主机校验提示、SSH 配置新增表单展开。远程操作类函数（`pushPublicKey` 等）以 `{ ok, reason }` 结果类型返回，便于单测注入。
+`nsh test` 覆盖侧栏五页切换、推送表单登录方式切换（密码 ↔ 私钥）、主机校验提示、SSH 配置新增表单默认收起与展开。远程操作类函数（`pushPublicKey` 等）以 `{ ok, reason }` 结果类型返回，便于单测注入。

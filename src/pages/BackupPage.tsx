@@ -1,10 +1,11 @@
-// 页面「备份」：修改前的自动备份（config 与 authorized_keys），支持查看内容 / 恢复 / 删除。
+// 页面「备份」：修改前的自动备份（config 与 authorized_keys），支持查看 / 恢复 / 删除。
 import { effect, signal, Text, View } from "nsh";
 import { AlertDialog } from "nsh/base";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/PageHeader";
+import { TEXT } from "../ui/tokens";
 import { describeError } from "../lib/keys";
 import { logError, logOk } from "../lib/log";
 import {
@@ -31,7 +32,7 @@ function formatMeta(entry: BackupEntry): string {
 }
 
 function titleOf(entry: BackupEntry): string {
-  if (entry.kind === "authorized_keys") return `authorized_keys · ${entry.target ?? "未知主机"}`;
+  if (entry.kind === "authorized_keys") return entry.target ?? "authorized_keys";
   if (entry.kind === "ssh_config") return "~/.ssh/config";
   return entry.name;
 }
@@ -93,7 +94,7 @@ export function BackupPage() {
       const host = userHost.slice(at + 1);
       const record = allHosts().find((h) => h.host === host && h.user === user && h.port === Number(port));
       if (!record || !record.keyPath) {
-        logError("主机不在管理列表或未记录私钥，无法自动恢复；可手动将备份内容写回 authorized_keys");
+        logError("主机不在管理列表或未记录私钥，无法自动恢复");
         return;
       }
       const { action } = await AlertDialog.show({
@@ -135,11 +136,8 @@ export function BackupPage() {
   }
 
   return (
-    <View class="gap-5">
-      <PageHeader
-        title="备份"
-        description="修改 ~/.ssh/config 或远程 authorized_keys 之前自动留存的副本，可以查看内容、恢复或删除。"
-      >
+    <View class="gap-6">
+      <PageHeader title="备份">
         <Button label="刷新" size="sm" onPress={() => void reload()} />
       </PageHeader>
 
@@ -174,11 +172,8 @@ export function BackupPage() {
                     </View>
                   </View>
                   <If when={expanded() === e().name}>
-                    <View class="gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
-                      <Text class="text-xs font-medium text-muted-foreground">备份内容（最多显示前 4000 个字符）</Text>
-                      <View class="max-h-48 overflow-hidden">
-                        <Text class="font-mono text-xs text-foreground">{content()}</Text>
-                      </View>
+                    <View class="max-h-48 overflow-hidden rounded-lg border border-border bg-muted/30 p-3">
+                      <Text class="font-mono text-xs text-foreground">{content()}</Text>
                     </View>
                   </If>
                 </View>
@@ -187,10 +182,7 @@ export function BackupPage() {
           </View>
         }
       >
-        <EmptyState
-          title="暂无备份"
-          hint="修改 ~/.ssh/config 或推送、撤销远程公钥时，会自动在这里留一份备份。"
-        />
+        <EmptyState title="暂无备份" />
       </If>
     </View>
   );

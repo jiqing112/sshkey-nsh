@@ -1,19 +1,17 @@
-// 空状态：说明「为什么是空的」以及下一步能做什么。
+// 空状态：一句状态 + 可选的下一步操作。
 import type { JSX } from "nsh";
 import { Text, View } from "nsh";
+import { RADIUS, TEXT } from "./tokens";
 
-export function EmptyState(props: { title: string; hint?: string; children?: JSX.Element; class?: string }) {
+export function EmptyState(props: { title: string; children?: JSX.Element; class?: string }) {
   return (
     <View
       style={{ borderCurve: "continuous" }}
-      class={`items-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-6 py-10 ${props.class ?? ""}`}
+      class={`items-center gap-3 ${RADIUS.card} border border-dashed border-border px-6 py-10 ${props.class ?? ""}`}
     >
-      <Text class="text-sm font-medium text-foreground">{props.title}</Text>
-      <If when={props.hint}>
-        <Text class="max-w-lg text-center text-xs text-muted-foreground">{props.hint}</Text>
-      </If>
+      <Text class={TEXT.body}>{props.title}</Text>
       <If when={props.children}>
-        <View class="mt-2 flex-row items-center gap-2">{props.children!}</View>
+        <View class="flex-row items-center gap-2">{props.children!}</View>
       </If>
     </View>
   );

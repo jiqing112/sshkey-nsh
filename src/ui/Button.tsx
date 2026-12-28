@@ -1,7 +1,8 @@
-// 样式化按钮：包装 nsh/base 的 Button。variant/size 是唯一的定制入口，
-// 颜色一律来自主题 Token，间距取 4 的倍数。默认不随容器拉伸，stretch 时占满一行。
+// 按钮：包装 nsh/base 的 Button。variant/size 是唯一入口，颜色与圆角来自 Token。
+// 语义：primary 每屏至多一个主操作；destructive 仅用于确认破坏操作；danger 用于行内破坏入口；ghost 降噪。
 import { Text } from "nsh";
 import { Button as BaseButton } from "nsh/base";
+import { RADIUS } from "./tokens";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "danger" | "ghost";
 export type ButtonSize = "sm" | "md";
@@ -15,8 +16,8 @@ const VARIANT_CLASS: Record<ButtonVariant, { box: string; text: string }> = {
 };
 
 const SIZE_CLASS: Record<ButtonSize, { box: string; text: string }> = {
-  sm: { box: "px-2.5 py-1", text: "text-xs" },
-  md: { box: "px-4 py-2", text: "text-sm" },
+  sm: { box: "h-7 px-2.5", text: "text-xs" },
+  md: { box: "h-9 px-4", text: "text-sm" },
 };
 
 export function Button(props: {
@@ -38,7 +39,7 @@ export function Button(props: {
       onPress={props.onPress}
       disabled={props.disabled}
       busy={props.busy}
-      class={`${props.stretch ? "self-stretch" : "self-start"} flex-row items-center justify-center gap-2 rounded-(--radius) font-medium transition-colors active:opacity-80 disabled:opacity-40 ${
+      class={`${props.stretch ? "self-stretch" : "self-start"} flex-row items-center justify-center gap-2 ${RADIUS.control} font-medium transition-colors active:opacity-80 disabled:opacity-40 ${
         VARIANT_CLASS[variant()].box
       } ${SIZE_CLASS[size()].box} ${props.class ?? ""}`}
     >

@@ -1,10 +1,11 @@
-// 页面「密钥库」：~/.ssh 私钥总览（表格式列表 + 中文表头）、筛选、复制公钥、使用状态标记。
+// 页面「密钥库」：~/.ssh 私钥总览（表头对齐的列表）、筛选、复制公钥、使用状态标记。
 import { Clipboard, effect, signal, Text, View } from "nsh";
+import { Input } from "nsh/base";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
-import { Field } from "../ui/Field";
 import { PageHeader } from "../ui/PageHeader";
+import { CONTROL, RADIUS, TEXT } from "../ui/tokens";
 import { describeError } from "../lib/keys";
 import { logError, logOk, logWarn } from "../lib/log";
 import { detectPpkFiles } from "../lib/importexport";
@@ -46,8 +47,6 @@ export function KeystorePage() {
       (e) => e.file.toLowerCase().includes(q) || (e.fingerprint ?? "").toLowerCase().includes(q)
     );
   };
-  const inUseCount = () => entries().filter((e) => e.mark !== "retired").length;
-  const retiredCount = () => entries().filter((e) => e.mark === "retired").length;
 
   async function copyPub(entry: KeystoreEntry) {
     if (!entry.publicKey) return;
@@ -64,24 +63,25 @@ export function KeystorePage() {
   }
 
   return (
-    <View class="gap-5">
-      <PageHeader title="密钥库" description="扫描 ~/.ssh 下的私钥文件，查看算法、指纹、修改时间与使用状态。">
+    <View class="gap-6">
+      <PageHeader title="密钥库">
         <Button label="重新扫描" size="sm" onPress={() => void reload()} disabled={busy()} />
       </PageHeader>
 
-      <View class="flex-row items-end gap-3">
-        <Field label="筛选" value={query()} onChange={query.set} placeholder="输入文件名或指纹关键字" class="w-80" />
-        <Text class="pb-2 text-xs text-muted-foreground">
-          {`共 ${entries().length} 个私钥 · 使用中 ${inUseCount()} · 已废弃 ${retiredCount()}`}
-        </Text>
+      <View class="flex-row items-center gap-3">
+        <Input
+          value={query()}
+          onChange={({ value }) => query.set(value)}
+          accessibilityLabel="筛选"
+          placeholder="按文件名或指纹筛选"
+          class={`${CONTROL} ${RADIUS.control} w-72`}
+        />
       </View>
 
       <If when={ppkCount() > 0}>
         <View class="flex-row items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2">
           <Badge label="注意" tone="warning" />
-          <Text class="flex-1 text-xs text-muted-foreground">
-            {`检测到 ${ppkCount()} 个 .ppk 文件（PuTTY 格式），OpenSSH 无法直接使用，需要先用 PuTTYgen 转换为 OpenSSH 格式。`}
-          </Text>
+          <Text class={TEXT.muted}>{`检测到 ${ppkCount()} 个 .ppk 文件，OpenSSH 无法直接使用，需先用 PuTTYgen 转换`}</Text>
         </View>
       </If>
 
@@ -106,10 +106,12 @@ export function KeystorePage() {
                     <View class="flex-row items-center gap-2">
                       <Text class="text-sm font-medium text-foreground">{e().file}</Text>
                       <If when={e().privateKeyPath === currentKeyInfo()?.privateKeyPath}>
-                        <Badge label="当前密钥" tone="primary" />
+                        <Badge label="当前" tone="primary" />
                       </If>
                     </View>
-                    <Text class="font-mono text-xs text-muted-foreground">{e().fingerprint ?? "缺少 .pub 文件，无法计算指纹"}</Text>
+                    <Text class="font-mono text-xs text-muted-foreground">
+                      {e().fingerprint ?? "缺少 .pub 文件"}
+                    </Text>
                   </View>
                   <Text class="w-20 text-xs text-muted-foreground">{e().algorithm}</Text>
                   <Text class="w-24 text-xs text-muted-foreground tabular-nums">{formatDate(e().mtimeMs)}</Text>
@@ -122,7 +124,7 @@ export function KeystorePage() {
                   <View class="w-40 flex-row justify-end gap-1">
                     <Button label="复制公钥" size="sm" variant="ghost" disabled={!e().publicKey} onPress={() => void copyPub(e())} />
                     <Button
-                      label={e().mark === "inuse" ? "标记废弃" : "恢复使用"}
+                      label={e().mark === "inuse" ? "废弃" : "恢复"}
                       size="sm"
                       variant="ghost"
                       onPress={() => void toggleMark(e())}
@@ -134,10 +136,7 @@ export function KeystorePage() {
           </View>
         }
       >
-        <EmptyState
-          title={query() ? "没有匹配的私钥" : "~/.ssh 下没有发现私钥文件"}
-          hint={query() ? "换一个文件名或指纹关键字再试。" : "在「密钥与推送」页生成一个密钥对后，这里会自动列出它。"}
-        />
+        <EmptyState title={query() ? "无匹配项" : "暂无密钥"} />
       </If>
     </View>
   );
