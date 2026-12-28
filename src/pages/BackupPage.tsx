@@ -1,8 +1,10 @@
-// Tab「备份」：修改前的自动备份（config 与 authorized_keys），支持查看/恢复/删除。
+// 页面「备份」：修改前的自动备份（config 与 authorized_keys），支持查看内容 / 恢复 / 删除。
 import { effect, signal, Text, View } from "nsh";
 import { AlertDialog } from "nsh/base";
+import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
+import { EmptyState } from "../ui/EmptyState";
+import { PageHeader } from "../ui/PageHeader";
 import { describeError } from "../lib/keys";
 import { logError, logOk } from "../lib/log";
 import {
@@ -15,11 +17,23 @@ import {
 } from "../lib/backup";
 import { allHosts } from "../lib/store";
 
+const KIND_LABEL: Record<BackupEntry["kind"], string> = {
+  ssh_config: "SSH 配置",
+  authorized_keys: "远程授权",
+  other: "其他",
+};
+
 function formatMeta(entry: BackupEntry): string {
   const d = new Date(entry.mtimeMs);
   const p = (n: number) => String(n).padStart(2, "0");
   const size = entry.size > 10240 ? `${(entry.size / 1024).toFixed(0)} KB` : `${entry.size} B`;
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} · ${size}`;
+}
+
+function titleOf(entry: BackupEntry): string {
+  if (entry.kind === "authorized_keys") return `authorized_keys · ${entry.target ?? "未知主机"}`;
+  if (entry.kind === "ssh_config") return "~/.ssh/config";
+  return entry.name;
 }
 
 export function BackupPage() {
@@ -121,43 +135,63 @@ export function BackupPage() {
   }
 
   return (
-    <View class="gap-4">
-      <If when={entries().length === 0}>
-        <Card>
-          <Text class="text-sm text-muted-foreground">暂无备份。修改 config 或远程 authorized_keys 时会自动创建。</Text>
-        </Card>
-      </If>
+    <View class="gap-5">
+      <PageHeader
+        title="备份"
+        description="修改 ~/.ssh/config 或远程 authorized_keys 之前自动留存的副本，可以查看内容、恢复或删除。"
+      >
+        <Button label="刷新" size="sm" onPress={() => void reload()} />
+      </PageHeader>
 
-      <View class="gap-2">
-        <Each of={entries()} key={(e) => e.name}>
-          {(e) => (
-            <View class="gap-2">
-              <View
-                style={{ borderCurve: "continuous" }}
-                class="flex-row items-center gap-3 rounded-lg border border-border bg-card px-4 py-3"
-              >
-                <View class="min-w-72 flex-1 gap-0.5">
-                  <Text class="text-sm font-medium text-foreground">{e().name}</Text>
-                  <Text class="text-xs text-muted-foreground">{e().target ?? formatMeta(e())}</Text>
-                </View>
-                <Text class="w-44 text-xs text-muted-foreground">{formatMeta(e())}</Text>
-                <View class="flex-row gap-1">
-                  <Button label="查看" size="sm" variant="ghost" onPress={() => void toggleExpand(e())} />
-                  <If when={e().kind !== "other"}>
-                    <Button label="恢复" size="sm" variant="ghost" onPress={() => void restore(e())} disabled={busy()} />
+      <If
+        when={entries().length === 0}
+        else={
+          <View class="gap-2">
+            <Each of={entries()} key={(e) => e.name}>
+              {(e) => (
+                <View class="gap-2">
+                  <View
+                    style={{ borderCurve: "continuous" }}
+                    class="flex-row items-center gap-3 rounded-lg border border-border bg-card px-4 py-3"
+                  >
+                    <Badge label={KIND_LABEL[e().kind]} tone={e().kind === "ssh_config" ? "primary" : "neutral"} />
+                    <View class="flex-1 min-w-0 gap-0.5">
+                      <Text class="text-sm font-medium text-foreground">{titleOf(e())}</Text>
+                      <Text class="font-mono text-xs text-muted-foreground">{e().name}</Text>
+                    </View>
+                    <Text class="w-40 text-right text-xs text-muted-foreground tabular-nums">{formatMeta(e())}</Text>
+                    <View class="flex-row gap-1">
+                      <Button
+                        label={expanded() === e().name ? "收起" : "查看"}
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => void toggleExpand(e())}
+                      />
+                      <If when={e().kind !== "other"}>
+                        <Button label="恢复" size="sm" onPress={() => void restore(e())} disabled={busy()} />
+                      </If>
+                      <Button label="删除" size="sm" variant="danger" onPress={() => void remove(e())} />
+                    </View>
+                  </View>
+                  <If when={expanded() === e().name}>
+                    <View class="gap-1.5 rounded-lg border border-border bg-muted/30 p-3">
+                      <Text class="text-xs font-medium text-muted-foreground">备份内容（最多显示前 4000 个字符）</Text>
+                      <View class="max-h-48 overflow-hidden">
+                        <Text class="font-mono text-xs text-foreground">{content()}</Text>
+                      </View>
+                    </View>
                   </If>
-                  <Button label="删除" size="sm" variant="ghost" onPress={() => void remove(e())} />
                 </View>
-              </View>
-              <If when={expanded() === e().name}>
-                <View class="max-h-48 overflow-hidden rounded-lg border border-border bg-muted/40 p-3">
-                  <Text class="font-mono text-xs text-muted-foreground">{content()}</Text>
-                </View>
-              </If>
-            </View>
-          )}
-        </Each>
-      </View>
+              )}
+            </Each>
+          </View>
+        }
+      >
+        <EmptyState
+          title="暂无备份"
+          hint="修改 ~/.ssh/config 或推送、撤销远程公钥时，会自动在这里留一份备份。"
+        />
+      </If>
     </View>
   );
 }

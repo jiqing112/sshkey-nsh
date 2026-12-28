@@ -43,8 +43,9 @@ nsh package --target windows -o dist
 ## 结构
 
 ```
-App.tsx            Tab 外壳（密钥 / 主机 / Config / 密钥库 / 备份）+ 底部操作记录
-src/ui/            样式组件层：Button(variant/size)、Field、Select、Check、Card、LogView
+App.tsx            应用外壳：左侧导航（密钥与推送 / 主机 / SSH 配置 / 密钥库 / 备份）+ 内容区 + 底部操作记录
+src/ui/            样式组件层：Button(variant/size/stretch)、Field、Select(help)、Check、Card(title/subtitle/headerRight)、
+                   Badge、PageHeader、EmptyState、InfoRow、Segmented（分段选择）、LogView（分级着色 + 清空）
 src/lib/
   keys.ts          generateKeyPair / fingerprintOf / scanKeystore / deleteKeyPair
   remote.ts        pushPublicKey / revokePublicKey / testPasswordless / diagnose / openTerminal
@@ -53,8 +54,20 @@ src/lib/
   store.ts         主机列表与密钥标记（~/.ssh_key_manager_hosts.json / _marks.json）
   importexport.ts  从 config 导入主机 / 导出 JSON / .ppk 检测
   log.ts           全局操作记录
-src/pages/         五个 Tab 页
+  nav.ts           当前页面（侧栏与跨页跳转共享）
+src/pages/         五个页面：密钥与推送 / 主机 / SSH 配置 / 密钥库 / 备份
+src/assets/icons/  侧栏与下拉用的线性图标（SVG，tint 跟随主题）
 ```
+
+## 页面结构
+
+| 页面 | 布局与元素 |
+|---|---|
+| 密钥与推送 | 步骤 1「生成密钥对」（算法分段选择、文件名、可选口令）+「当前密钥」状态卡；步骤 2「推送公钥到主机」：目标主机（地址/端口/用户名，带字段级校验）→ 登录方式（密码登录 / 私钥登录 选项卡，下方凭据区高度固定：远程密码 或 从 `~/.ssh` 扫描出的登录私钥下拉）→ 推送 / 测试免密 / 连接诊断 + 诊断结果列表 |
+| 主机 | 左列：批量操作条（全选、已选计数、推送当前公钥、测试免密、重新生成并替换）+ 主机列表；右列「主机详情」：连接、测试、推送、复制公钥、撤销公钥（展开为内联表单：指纹 + 登录认证）、移除 |
+| SSH 配置 | Host 条目卡：别名 + 中文标签字段块（地址/用户/端口/私钥），编辑在条目内展开；「新增主机」表单默认收起，字段标注中文名与关键字 |
+| 密钥库 | 筛选 + 统计，表头对齐的私钥列表（文件名/指纹、算法、修改时间、状态徽标、复制公钥 / 标记废弃） |
+| 备份 | 按类型徽标（SSH 配置 / 远程授权）分行的备份列表，可展开查看内容、恢复或删除 |
 
 ## 设计要点（DESIGN）
 
@@ -72,4 +85,4 @@ src/pages/         五个 Tab 页
 
 ## 测试
 
-`nsh test` 覆盖 Tab 切换与推送表单渲染。远程操作类函数（`pushPublicKey` 等）以 `{ ok, reason }` 结果类型返回，便于单测注入。
+`nsh test` 覆盖侧栏五页切换、推送表单登录方式切换（密码 ↔ 私钥）、主机校验提示、SSH 配置新增表单展开。远程操作类函数（`pushPublicKey` 等）以 `{ ok, reason }` 结果类型返回，便于单测注入。

@@ -1,4 +1,5 @@
 // 下拉选择：包装 nsh/base 的 Select。trigger 自绘，chevron 为唯一图标。
+// 与 Field 同构：标签 + 控件 + 可选帮助行，切换时高度稳定。
 import { Image, Text, View } from "nsh";
 import { Select as BaseSelect } from "nsh/base";
 import chevronDown from "../assets/icons/chevron-down.svg";
@@ -14,6 +15,8 @@ export function Select<T extends string>(props: {
   value: T;
   onChange: (value: T) => void;
   placeholder?: string;
+  help?: string;
+  disabled?: boolean;
   class?: string;
 }) {
   const title = () => props.options.find((o) => o.value === props.value)?.title;
@@ -23,6 +26,7 @@ export function Select<T extends string>(props: {
       <BaseSelect
         items={props.options}
         value={props.value}
+        disabled={props.disabled}
         onChange={({ value }) => {
           if (value !== null) props.onChange(value as T);
         }}
@@ -38,6 +42,9 @@ export function Select<T extends string>(props: {
           </View>
         }
       />
+      <If when={props.help}>
+        <Text class="text-xs text-muted-foreground">{props.help}</Text>
+      </If>
     </View>
   );
 }

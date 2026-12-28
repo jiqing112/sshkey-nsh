@@ -4,6 +4,7 @@ import { signal } from "nsh";
 export type LogLevel = "info" | "ok" | "warn" | "error";
 
 export interface LogLine {
+  id: number;
   at: string;
   level: LogLevel;
   text: string;
@@ -12,13 +13,15 @@ export interface LogLine {
 const MAX_LINES = 500;
 
 const lines = signal<LogLine[]>([]);
+let nextId = 1;
 
 const LEVEL_TAG: Record<LogLevel, string> = { info: "··", ok: "√√", warn: "!!", error: "××" };
 
 function push(level: LogLevel, text: string) {
   const at = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+  const id = nextId++;
   lines.update((all) => {
-    const next = [...all, { at, level, text }];
+    const next = [...all, { id, at, level, text }];
     return next.length > MAX_LINES ? next.slice(next.length - MAX_LINES) : next;
   });
 }
