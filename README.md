@@ -2,6 +2,20 @@
 
 Native Shell (NSH) 桌面应用：生成 SSH 密钥对、推送公钥到远程主机、管理已授权主机与 `~/.ssh/config`，支持撤销与备份。
 
+## 界面
+
+| 密钥 · 密码登录 | 密钥 · 私钥登录 |
+|---|---|
+| ![密钥](docs/screenshots/key.png) | ![密钥 · 私钥登录](docs/screenshots/key-private.png) |
+
+| 主机 | SSH 配置 |
+|---|---|
+| ![主机](docs/screenshots/hosts.png) | ![SSH 配置](docs/screenshots/config.png) |
+
+| 密钥库 | 备份 |
+|---|---|
+| ![密钥库](docs/screenshots/keystore.png) | ![备份](docs/screenshots/backup.png) |
+
 ## 原理
 
 **公钥传远程，私钥留本地。** 登录靠的是数学配对：`ssh-keygen` 生成一对密钥，公钥追加到远程的 `~/.ssh/authorized_keys`，私钥永远只存在本机。远程 sshd 用公钥发起一道只有持私钥者才能通过的挑战，全程不传输任何口令。撤销 = 从 `authorized_keys` 删掉对应一行；备份 = 改动前把这一行归档。
@@ -24,6 +38,22 @@ nsh test                        # 无头测试
 # 4. 打包
 nsh package --target windows -o dist
 ```
+
+## 发布
+
+推送 `v*` 标签（或在 Actions 页手动触发 Release 工作流）即自动校验、打包并发布 GitHub Release：
+
+```sh
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+| 任务 | 运行环境 | 产物 |
+|---|---|---|
+| Check, build & test | windows-latest | `nsh check` / `nsh build` / `nsh test` |
+| Package (windows) | windows-latest | `ssh-key-manager-windows-x64.zip`，装有 Inno Setup 时附 `-setup.exe` |
+| Package (macos) | macos-latest | `ssh-key-manager-macos-<arch>.tar.gz`（ad hoc 签名） |
+| Package (linux) | ubuntu-24.04 | `ssh-key-manager-linux-<arch>.tar.gz` |
+| Publish GitHub Release | ubuntu-latest | 汇总以上产物并创建 Release |
 
 前置条件：本机装有 OpenSSH 客户端（`ssh`、`ssh-keygen` 在 PATH 中）。
 

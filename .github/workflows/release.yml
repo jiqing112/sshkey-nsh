@@ -1,0 +1,132 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NSH_VERSION: "0.11"
+
+jobs:
+  verify:
+    name: Check, build & test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+      - run: nsh check
+      - run: nsh build
+      - run: nsh test
+
+  package:
+    name: Package (${{ matrix.target }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: macos-latest
+            target: macos
+          - os: ubuntu-24.04
+            target: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Inno Setup (Windows installer)
+        if: matrix.target == 'windows'
+        continue-on-error: true
+        run: choco install innosetup -y --no-progress
+
+      - name: Package
+        shell: bash
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          build="${{ github.run_number }}"
+          if [ "${{ matrix.target }}" = "macos" ]; then
+            nsh package --target macos --sign - --app-version "$version" --build "$build" -o dist
+          else
+            nsh package --target ${{ matrix.target }} --app-version "$version" --build "$build" -o dist
+          fi
+
+          mkdir -p release
+          case "${{ matrix.target }}" in
+            windows)
+              cp dist/*.zip release/ssh-key-manager-windows-x64.zip
+              if compgen -G "dist/*-setup.exe" > /dev/null; then
+                cp dist/*-setup.exe release/ssh-key-manager-windows-x64-setup.exe
+              fi
+              ;;
+            macos)
+              arch="$(uname -m)"
+              archive="$(find dist -maxdepth 1 -name '*.tar.gz' | head -n 1)"
+              if [ -n "$archive" ]; then
+                cp "$archive" "release/ssh-key-manager-macos-$arch.tar.gz"
+              else
+                (cd dist && zip -qry "../release/ssh-key-manager-macos-$arch.zip" *.app)
+              fi
+              ;;
+            linux)
+              arch="$(uname -m)"
+              archive="$(find dist -maxdepth 1 -name '*.tar.gz' | head -n 1)"
+              cp "$archive" "release/ssh-key-manager-linux-$arch.tar.gz"
+              ;;
+          esac
+          ls -la release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: release/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          ls -la assets
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+          fi
