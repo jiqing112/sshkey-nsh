@@ -51,7 +51,7 @@ test("SSH 配置页新增表单默认收起，点击后展开", async () => {
   await app.waitFor("新增主机");
   expect(app.shows("label:别名")).toBe(false);
 
-  await app.press("text:新增主机");
+  await app.press("id:config-add");
   await app.waitFor("label:别名");
   expect(app.shows("label:主机地址")).toBe(true);
 });

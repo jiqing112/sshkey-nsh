@@ -162,6 +162,7 @@ export function ConfigPage() {
     <View class="gap-6">
       <PageHeader title="SSH 配置">
         <Button
+          testID="config-add"
           label={adding() ? "取消" : "新增主机"}
           variant={adding() ? "ghost" : "primary"}
           size="sm"
@@ -273,7 +274,7 @@ export function ConfigPage() {
         }
       >
         <EmptyState title="暂无 Host 配置">
-          <Button label="新增主机" size="sm" variant="primary" onPress={() => adding.set(true)} />
+          <Button testID="config-add-empty" label="新增主机" size="sm" variant="primary" onPress={() => adding.set(true)} />
         </EmptyState>
       </If>
     </View>
