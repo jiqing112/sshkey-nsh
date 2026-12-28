@@ -88,6 +88,24 @@ export async function restoreAuthorizedKeys(
   return result;
 }
 
+/** 只保留最近 limit 份 config 备份（limit ≤ 0 表示不限制）。authorized_keys 备份不在此列。 */
+export async function pruneSshConfigBackups(limit: number): Promise<number> {
+  if (limit <= 0) return 0;
+  const configs = (await listBackups()).filter((e) => e.kind === "ssh_config");
+  const excess = configs.slice(limit);
+  let removed = 0;
+  for (const entry of excess) {
+    try {
+      await fs.unlink(join(backupsDir(), entry.name));
+      removed += 1;
+    } catch {
+      // 单个文件清理失败不影响其余
+    }
+  }
+  if (removed > 0) logInfo(`已清理 ${removed} 份旧备份（保留最近 ${limit} 份）`);
+  return removed;
+}
+
 export async function ensureBackupsDir(): Promise<void> {
   await fs.mkdir(backupsDir(), { recursive: true }).catch((e) => logWarn(describeError(e)));
 }

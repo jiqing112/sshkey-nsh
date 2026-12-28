@@ -13,13 +13,23 @@ import { Select } from "../ui/Select";
 import type { SelectOption } from "../ui/Select";
 import { TEXT } from "../ui/tokens";
 import { logError, logInfo, logOk, logWarn } from "../lib/log";
-import { deleteKeyPair, fingerprintOf, generateKeyPair, scanKeystore, type KeyAlgorithm, type KeystoreEntry } from "../lib/keys";
+import {
+  ALGORITHM_DEFAULTS,
+  ALGORITHM_LABEL,
+  deleteKeyPair,
+  fingerprintOf,
+  generateKeyPair,
+  scanKeystore,
+  type KeyAlgorithm,
+  type KeystoreEntry,
+} from "../lib/keys";
 import { diagnose, pushPublicKey, testPasswordless, validateTarget, type DiagItem } from "../lib/remote";
 import { allMarks, currentKeyInfo, setCurrentKey, upsertHost } from "../lib/store";
 
 const ALGO_OPTIONS: SelectOption<KeyAlgorithm>[] = [
   { value: "ed25519", title: "Ed25519" },
-  { value: "rsa4096", title: "RSA 4096" },
+  { value: "rsa", title: "RSA" },
+  { value: "ecdsa", title: "ECDSA" },
 ];
 
 type AuthKind = "password" | "key";
@@ -29,7 +39,9 @@ const AUTH_OPTIONS: SelectOption<AuthKind>[] = [
   { value: "key", title: "私钥" },
 ];
 
-const ALGO_LABEL: Record<KeyAlgorithm, string> = { ed25519: "Ed25519", rsa4096: "RSA 4096" };
+function algoLabel(k: { algorithm: KeyAlgorithm; bits: number }): string {
+  return k.algorithm === "ed25519" ? ALGORITHM_LABEL.ed25519 : `${ALGORITHM_LABEL[k.algorithm]} ${k.bits}`;
+}
 
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
@@ -40,8 +52,10 @@ function shortFingerprint(fp: string): string {
 
 export function KeyPage() {
   const algo = signal<KeyAlgorithm>("ed25519");
+  const bits = signal<number>(ALGORITHM_DEFAULTS.ed25519.bits);
   const passphrase = signal("");
   const filename = signal("");
+  const comment = signal("");
   const busy = signal(false);
   const keys = signal<KeystoreEntry[]>([]);
 
@@ -59,7 +73,14 @@ export function KeyPage() {
   const diagBusy = signal(false);
 
   const key = () => currentKeyInfo();
-  const defaultFilename = () => (algo() === "ed25519" ? "id_ed25519" : "id_rsa");
+  const defaultFilename = () => ALGORITHM_DEFAULTS[algo()].filename;
+  const bitOptions = (): SelectOption[] =>
+    ALGORITHM_DEFAULTS[algo()].bitOptions.map((b) => ({ value: String(b), title: String(b) }));
+
+  function selectAlgo(next: KeyAlgorithm) {
+    algo.set(next);
+    bits.set(ALGORITHM_DEFAULTS[next].bits);
+  }
   const targetName = () => filename().trim() || defaultFilename();
 
   /** 用于登录远程的私钥：优先手动选择，否则用当前密钥。 */
@@ -115,10 +136,17 @@ export function KeyPage() {
   async function generate() {
     busy.set(true);
     try {
-      const generated = await generateKeyPair(algo(), passphrase(), targetName());
+      const generated = await generateKeyPair({
+        algorithm: algo(),
+        passphrase: passphrase(),
+        filename: targetName(),
+        bits: bits(),
+        comment: comment(),
+      });
       setCurrentKey(generated);
       keyChoice.set("");
       passphrase.set("");
+      comment.set("");
       await loadKeys();
     } catch {
       // 失败详情已写入日志
@@ -261,9 +289,22 @@ export function KeyPage() {
 
       <View class="flex-row items-stretch gap-4">
         <Card title="生成密钥对" class="flex-1">
-          <View class="gap-2">
-            <Text class={TEXT.label}>算法</Text>
-            <Segmented options={ALGO_OPTIONS} value={algo()} onChange={algo.set} accessibilityLabel="算法" />
+          <View class="flex-row items-start gap-3">
+            <View class="flex-1 gap-2">
+              <Text class={TEXT.label}>算法</Text>
+              <Segmented options={ALGO_OPTIONS} value={algo()} onChange={selectAlgo} accessibilityLabel="算法" />
+            </View>
+            <If when={bitOptions().length > 0}>
+              <View class="w-48 gap-2">
+                <Text class={TEXT.label}>长度</Text>
+                <Segmented
+                  options={bitOptions()}
+                  value={String(bits())}
+                  onChange={(v) => bits.set(Number(v))}
+                  accessibilityLabel="长度"
+                />
+              </View>
+            </If>
           </View>
           <View class="flex-row items-start gap-3">
             <Field label="文件名" value={filename()} onChange={filename.set} placeholder={defaultFilename()} class="flex-1" />
@@ -275,6 +316,7 @@ export function KeyPage() {
               placeholder="可选"
               class="flex-1"
             />
+            <Field label="备注" value={comment()} onChange={comment.set} placeholder="user@host" class="flex-1" />
           </View>
           <Button label="生成密钥对" variant="primary" onPress={() => void generate()} busy={busy()} disabled={busy()} />
         </Card>
@@ -283,7 +325,7 @@ export function KeyPage() {
           title="当前密钥"
           class="flex-1"
           headerRight={
-            <If when={key()}>{(k) => <Text class={TEXT.muted}>{ALGO_LABEL[k().algorithm]}</Text>}</If>
+            <If when={key()}>{(k) => <Text class={TEXT.muted}>{algoLabel(k())}</Text>}</If>
           }
         >
           <If
@@ -299,6 +341,9 @@ export function KeyPage() {
                 <View class="gap-1.5 rounded-lg bg-muted/40 p-3">
                   <InfoRow label="指纹" value={k().fingerprint} mono />
                   <InfoRow label="私钥" value={k().privateKeyPath} mono />
+                  <If when={k().comment}>
+                    <InfoRow label="备注" value={k().comment} />
+                  </If>
                 </View>
                 <View class="max-h-16 overflow-hidden rounded-(--radius) border border-border bg-muted/30 p-2">
                   <Text class="font-mono text-xs text-foreground">{k().publicKey}</Text>

@@ -30,11 +30,14 @@
 | 主要动作 | `Button variant="primary"`，一个区域至多一个 | 多个主按钮并列 |
 | 次要动作 | `Button variant="secondary"` | 用链接色文本代替按钮 |
 | 破坏动作 | 列表/卡片内：`variant="danger"` 幽灵；确认：`AlertDialog` + `destructive` 按钮 | 直接执行、原生 confirm |
-| 2–4 个互斥选项（算法、登录方式、认证方式） | `Segmented`（`ToggleGroup`，`aria-pressed`） | 下拉框、单选圆点 |
+| 2–4 个互斥选项（算法、密钥长度、登录方式、认证方式、代理类型、主题） | `Segmented`（`ToggleGroup`，`aria-pressed`）；整组带 `accessibilityLabel`，选项标题保持互不重复 | 下拉框、单选圆点 |
 | > 4 个选项或来源动态（登录私钥） | `Select` | 分段控件塞 6 项 |
 | 页面级导航 | `Tabs` / `Tab`（`role=tablist`，方向键） | 一堆 `Toggle` 拼导航 |
 | 表单字段 | `Field`（标签即无障碍名，错误内联在字段下） | 占位符当标签、常驻帮助文案 |
 | 是 / 否、可含部分选中 | `Check`（支持 `indeterminate`） | 用按钮切换选中态 |
+| 单个布尔设置（自动备份、最小化到托盘） | `Switch`（整行：左侧标签 + 右侧开关，即改即存） | 两项 `Segmented`、`Check` 冒充开关 |
+| 多行代码 / 配置文件全文编辑 | `Editor`（`nsh/base`：等宽、行号、折叠、语法着色，固定高度容器） | 给 textarea 手写等宽样式 |
+| 同一表单内的子分组（基础 / 代理 / 高级） | `border-t border-border pt-3` + `TEXT.label` 小标题，始终展开 | 嵌套卡片、折叠藏起常用项 |
 | 状态标记 | `Badge`（neutral / primary / warning / destructive） | 彩色圆点、彩色正文 |
 | 键值对（指纹、路径、日期） | `InfoRow`（等宽值用 `mono`） | 一段拼接文本 |
 | 空列表 | `EmptyState`（一句事实 + 一个下一步动作） | 插图、解释性长文 |

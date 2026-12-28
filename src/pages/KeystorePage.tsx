@@ -12,6 +12,11 @@ import { detectPpkFiles } from "../lib/importexport";
 import { scanKeystore, type KeystoreEntry } from "../lib/keys";
 import { allMarks, currentKeyInfo, setKeyMark } from "../lib/store";
 
+function algoText(e: KeystoreEntry): string {
+  if (e.algorithm === "RSA" && e.bits) return `RSA ${e.bits}`;
+  return e.algorithm;
+}
+
 function formatDate(ms: number): string {
   const d = new Date(ms);
   const p = (n: number) => String(n).padStart(2, "0");
@@ -91,7 +96,7 @@ export function KeystorePage() {
           <View class="gap-2">
             <View class="flex-row items-center gap-3 px-4">
               <Text class="flex-1 text-xs font-medium text-muted-foreground">文件名 / 指纹</Text>
-              <Text class="w-20 text-xs font-medium text-muted-foreground">算法</Text>
+              <Text class="w-24 text-xs font-medium text-muted-foreground">算法</Text>
               <Text class="w-24 text-xs font-medium text-muted-foreground">修改时间</Text>
               <Text class="w-16 text-xs font-medium text-muted-foreground">状态</Text>
               <Text class="w-40 text-right text-xs font-medium text-muted-foreground">操作</Text>
@@ -108,12 +113,20 @@ export function KeystorePage() {
                       <If when={e().privateKeyPath === currentKeyInfo()?.privateKeyPath}>
                         <Badge label="当前" tone="primary" />
                       </If>
+                      <If when={e().encrypted === "yes"}>
+                        <Badge label="已加密" />
+                      </If>
                     </View>
-                    <Text class="font-mono text-xs text-muted-foreground">
-                      {e().fingerprint ?? "缺少 .pub 文件"}
-                    </Text>
+                    <View class="flex-row items-center gap-1.5">
+                      <Text class="font-mono text-xs text-muted-foreground">
+                        {e().fingerprint ?? "缺少 .pub 文件"}
+                      </Text>
+                      <If when={e().comment}>
+                        <Text class="text-xs text-muted-foreground">{`· ${e().comment}`}</Text>
+                      </If>
+                    </View>
                   </View>
-                  <Text class="w-20 text-xs text-muted-foreground">{e().algorithm}</Text>
+                  <Text class="w-24 text-xs text-muted-foreground">{algoText(e())}</Text>
                   <Text class="w-24 text-xs text-muted-foreground tabular-nums">{formatDate(e().mtimeMs)}</Text>
                   <View class="w-16">
                     <Badge

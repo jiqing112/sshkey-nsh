@@ -1,6 +1,6 @@
 // 页面「主机」：左侧主机列表（勾选批量操作）+ 右侧主机详情（连接 / 测试 / 推送 / 撤销 / 移除）。
 import { Clipboard, signal, Text, View } from "nsh";
-import { AlertDialog } from "nsh/base";
+import { AlertDialog, Input } from "nsh/base";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Check } from "../ui/Check";
@@ -10,7 +10,7 @@ import { InfoRow } from "../ui/InfoRow";
 import { PageHeader } from "../ui/PageHeader";
 import { Select } from "../ui/Select";
 import type { SelectOption } from "../ui/Select";
-import { TEXT } from "../ui/tokens";
+import { CONTROL, RADIUS, TEXT } from "../ui/tokens";
 import { logError, logInfo, logOk, logWarn } from "../lib/log";
 import { deleteKeyPair, fingerprintOf, generateKeyPair } from "../lib/keys";
 import { openTerminal, pushPublicKey, revokePublicKey, testPasswordless } from "../lib/remote";
@@ -33,6 +33,7 @@ export function HostsPage() {
   const selected = signal<Record<string, boolean>>({});
   const detailId = signal("");
   const busy = signal(false);
+  const query = signal("");
 
   const revokeOpen = signal(false);
   const revokeFingerprint = signal("");
@@ -41,14 +42,22 @@ export function HostsPage() {
 
   const hosts = () => allHosts();
   const key = () => currentKeyInfo();
-  const selectedIds = () => hosts().filter((h) => selected()[h.id]).map((h) => h.id);
-  const allChecked = () => hosts().length > 0 && selectedIds().length === hosts().length;
-  const partiallyChecked = () => selectedIds().length > 0 && !allChecked();
+  const visible = () => {
+    const q = query().trim().toLowerCase();
+    if (!q) return hosts();
+    return hosts().filter((h) => `${h.id} ${h.host} ${h.user} ${h.keyPath} ${h.fingerprint}`.toLowerCase().includes(q));
+  };
+  const selectedIds = () => visible().filter((h) => selected()[h.id]).map((h) => h.id);
+  const allChecked = () => visible().length > 0 && visible().every((h) => selected()[h.id]);
+  const partiallyChecked = () => visible().some((h) => selected()[h.id]) && !allChecked();
   const detailHost = () => hosts().find((h) => h.id === detailId()) ?? null;
 
   function toggleAll(checked: boolean) {
-    const next: Record<string, boolean> = {};
-    if (checked) for (const h of hosts()) next[h.id] = true;
+    const next = { ...selected() };
+    for (const h of visible()) {
+      if (checked) next[h.id] = true;
+      else delete next[h.id];
+    }
     selected.set(next);
   }
 
@@ -207,7 +216,7 @@ export function HostsPage() {
     try {
       const previous = key();
       if (previous) await deleteKeyPair(previous.privateKeyPath);
-      const generated = await generateKeyPair("ed25519", "", "");
+      const generated = await generateKeyPair({ algorithm: "ed25519", passphrase: "", filename: "" });
       setCurrentKey(generated);
       for (const h of hosts()) {
         const outcome = await pushPublicKey(
@@ -293,6 +302,15 @@ export function HostsPage() {
 
       <View class="flex-row items-start gap-4">
         <View class="flex-1 min-w-0 gap-3">
+          <If when={hosts().length > 0}>
+            <Input
+              value={query()}
+              onChange={({ value }) => query.set(value)}
+              placeholder="搜索主机"
+              accessibilityLabel="搜索主机"
+              class={`${CONTROL} ${RADIUS.control} w-72`}
+            />
+          </If>
           <View class="flex-row items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
             <Check label="全选" checked={allChecked()} indeterminate={partiallyChecked()} onChange={toggleAll} />
             <View class="flex-1" />
@@ -313,11 +331,17 @@ export function HostsPage() {
             />
           </View>
 
-          <If
-            when={hosts().length === 0}
-            else={
-              <View class="gap-2">
-                <Each of={hosts()} key={(h) => h.id}>
+          <If when={hosts().length === 0}>
+            <EmptyState title="暂无主机">
+              <Button label="去推送公钥" size="sm" variant="primary" onPress={() => setTab("key")} />
+            </EmptyState>
+          </If>
+          <If when={hosts().length > 0 && visible().length === 0}>
+            <EmptyState title="无匹配的主机" />
+          </If>
+          <If when={visible().length > 0}>
+            <View class="gap-2">
+              <Each of={visible()} key={(h) => h.id}>
                   {(h) => (
                     <View
                       style={{ borderCurve: "continuous" }}
@@ -346,12 +370,7 @@ export function HostsPage() {
                     </View>
                   )}
                 </Each>
-              </View>
-            }
-          >
-            <EmptyState title="暂无主机">
-              <Button label="去推送公钥" size="sm" variant="primary" onPress={() => setTab("key")} />
-            </EmptyState>
+            </View>
           </If>
         </View>
 

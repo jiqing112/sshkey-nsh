@@ -12,6 +12,8 @@ export const hostsStorePath = () => join(homeDir(), ".ssh_key_manager_hosts.json
 
 export const marksStorePath = () => join(homeDir(), ".ssh_key_manager_marks.json");
 
+export const settingsStorePath = () => join(homeDir(), ".ssh_key_manager_settings.json");
+
 export const backupsDir = () => join(homeDir(), ".ssh_key_manager_backups");
 
 export const appDataDir = (): string => {
